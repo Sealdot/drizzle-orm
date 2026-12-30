@@ -631,6 +631,15 @@ beforeAll(async () => {
 			);    
 		`,
 	);
+
+	await db.execute(
+		sql`
+			    CREATE TABLE IF NOT EXISTS "seeder_lib_pg"."self_reference_table" (
+				"id" uuid PRIMARY KEY,
+				"parent_id" uuid REFERENCES "seeder_lib_pg"."self_reference_table"("id")
+			);    
+		`,
+	);
 });
 
 afterAll(async () => {
@@ -2094,4 +2103,15 @@ test('uuid array generator test', async () => {
 	const predicate = data.length !== 0
 		&& data.every((row) => Object.values(row).every((val) => val !== undefined && val !== null));
 	expect(predicate).toBe(true);
+});
+
+test.each([undefined, 1, 12345])('self reference to uuid column test, seed: %s', async (seedNumber) => {
+	await reset(db, { selfReferenceTable: schema.selfReferenceTable });
+	await seed(db, { selfReferenceTable: schema.selfReferenceTable }, { seed: seedNumber });
+
+	const data = await db.select().from(schema.selfReferenceTable);
+	expect(data.length).toBe(10);
+
+	const ids = new Set(data.map((row) => row.id));
+	expect(data.every((row) => ids.has(row.parentId!))).toBe(true);
 });
